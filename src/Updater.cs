@@ -12,7 +12,7 @@ using System.Windows.Forms;
 
 static class Updater
 {
-    public const string Repo = "blockdev2/devices-battery";
+    public const string Repo = "pomishi/devices-battery";
     const string AssetName = "DevicesBattery.exe";
 
     public static Version Current { get { return Assembly.GetExecutingAssembly().GetName().Version; } }

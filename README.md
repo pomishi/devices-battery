@@ -10,7 +10,7 @@ Battery level of your wireless mouse and headset, right in the Windows taskbar â
 
 ## Install
 
-1. Download `DevicesBattery.exe` from the [latest release](https://github.com/blockdev2/devices-battery/releases/latest).
+1. Download `DevicesBattery.exe` from the [latest release](https://github.com/pomishi/devices-battery/releases/latest).
 2. Run it from anywhere (Downloads is fine). A small setup window installs it to `%LOCALAPPDATA%\DevicesBattery`, with an optional **Start with Windows**; afterwards you can delete the downloaded file.
 3. The tray menu still has **Start with Windows** to change it later.
 
