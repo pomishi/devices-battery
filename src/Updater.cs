@@ -1,6 +1,6 @@
 // Self-update from GitHub Releases.
 // Checks the latest release of the repository, downloads its DevicesBattery.exe over HTTPS, verifies the
-// SHA-256 digest GitHub publishes for the asset, swaps the running executable and restarts.
+// SHA-256 in the release's DevicesBattery.exe.sha256 asset, swaps the running executable and restarts.
 using System;
 using System.Diagnostics;
 using System.IO;
@@ -20,36 +20,32 @@ static class Updater
 
     public class Release { public Version Version; public string Tag, Url, Sha256; }
 
-    static string Get(string url)
+    static HttpWebRequest Request(string url)
     {
         var req = (HttpWebRequest)WebRequest.Create(url);
         req.UserAgent = "DevicesBattery/" + CurrentText;
-        req.Accept = "application/vnd.github+json";
         req.Timeout = 15000;
-        using (var resp = req.GetResponse())
-        using (var sr = new StreamReader(resp.GetResponseStream())) return sr.ReadToEnd();
+        return req;
     }
 
-    // Latest release, or null when there is none / it has no executable / the network is down.
+    // Latest release, or null when there is none. Throws when the network is down.
+    // Uses github.com pages instead of the API, whose anonymous limit (60/hour per IP) fails with 403.
     public static Release Latest()
     {
         ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
-        string json = Get("https://api.github.com/repos/" + Repo + "/releases/latest");
-        var js = new System.Web.Script.Serialization.JavaScriptSerializer();
-        var root = js.Deserialize<System.Collections.Generic.Dictionary<string, object>>(json);
-        string tag = root["tag_name"] as string;
-        Version v;
-        var m = Regex.Match(tag ?? "", @"(\d+)\.(\d+)\.(\d+)");
-        if (!m.Success || !Version.TryParse(m.Value, out v)) return null;
-        foreach (System.Collections.Generic.Dictionary<string, object> a in (System.Collections.ArrayList)root["assets"])
-        {
-            if (!string.Equals(a["name"] as string, AssetName, StringComparison.OrdinalIgnoreCase)) continue;
-            string url = a["browser_download_url"] as string;
-            object dg; a.TryGetValue("digest", out dg); // "sha256:<hex>"
-            string sha = dg is string && ((string)dg).StartsWith("sha256:") ? ((string)dg).Substring(7) : null;
-            return new Release { Version = v, Tag = tag, Url = url, Sha256 = sha };
-        }
-        return null;
+        var req = Request("https://github.com/" + Repo + "/releases/latest");
+        req.AllowAutoRedirect = false;
+        string location;
+        using (var resp = req.GetResponse()) location = resp.Headers["Location"];
+        var m = Regex.Match(location ?? "", @"/releases/tag/(v?(\d+\.\d+\.\d+))$");
+        if (!m.Success) return null;
+        string tag = m.Groups[1].Value, url = "https://github.com/" + Repo + "/releases/download/" + tag + "/" + AssetName;
+        string sum;
+        using (var resp = Request(url + ".sha256").GetResponse())
+        using (var sr = new StreamReader(resp.GetResponseStream())) sum = sr.ReadToEnd();
+        var hex = Regex.Match(sum, @"^[0-9a-fA-F]{64}\b");
+        if (!hex.Success) throw new Exception("The release checksum is invalid.");
+        return new Release { Version = new Version(m.Groups[2].Value), Tag = tag, Url = url, Sha256 = hex.Value };
     }
 
     public static bool IsNewer(Release r)
@@ -73,7 +69,6 @@ static class Updater
         }
         byte[] data = File.ReadAllBytes(tmp);
         if (data.Length < 10000 || data[0] != 'M' || data[1] != 'Z') { File.Delete(tmp); throw new Exception("The download is not a valid executable."); }
-        if (r.Sha256 != null)
         {
             string got;
             using (var sha = SHA256.Create()) got = BitConverter.ToString(sha.ComputeHash(data)).Replace("-", "");

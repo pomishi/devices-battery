@@ -30,7 +30,7 @@ If the widget cannot attach to the taskbar (for example a vertical taskbar), the
 ## Updates
 
 The app checks this repository's latest release 30 seconds after starting and then once a day. When a newer version exists it shows a notification; you can also use **Check for updates** in the menu.
-The update downloads `DevicesBattery.exe` from the release over HTTPS, verifies the SHA-256 digest GitHub publishes for the file, replaces the running executable and restarts.
+The update downloads `DevicesBattery.exe` from the release over HTTPS, verifies it against the release's `DevicesBattery.exe.sha256` asset (every release must include it), replaces the running executable and restarts.
 
 ## Supported devices
 
